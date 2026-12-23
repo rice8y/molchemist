@@ -1,6 +1,7 @@
 #import "../../../../package/lib.typ": *
 #import "../../../../package/src/layout.typ": coordinate-plan, place-callouts, _label-cut
 #import "../../../../package/src/labels.typ": _structured-atom-label
+#import "../../../../package/src/plugins.typ": mol-plugin, smiles-plugin
 #import "../../../../package/src/highlights.typ": _highlight-band, _highlight-label-exclusions
 #set page(width: auto, height: auto)
 
@@ -9,6 +10,30 @@
 )) <coordinate-parity>
 
 #context {
+  // The final coordinates, including user overrides, determine whether the
+  // two bonds would read as one. Preserve the actual folded hydrogen count.
+  let middle(smiles, mode, end) = {
+    let input = bytes(smiles)
+    let coords = smiles-plugin.layout_coordinates(mol-plugin.smiles_to_layout_input(input))
+    let ast = cbor(mol-plugin.smiles_to_ast(input, coords, bytes(mode)))
+    let positions = (a0: (0, 0), a1: (1, 1), a2: end)
+    let plan = coordinate-plan(ast, 3em, cmd => {
+      if "atom" in cmd { _structured-atom-label(cmd.atom, left: cmd.label-left) }
+      else { [#cmd.element] }
+    }, config: (layout: "coordinates", atom-positions: positions))
+    plan.atoms.find(a => a.name == "a1")
+  }
+  for mode in ("skeletal", "abbreviate") {
+    let carbon = middle("OCO", mode, (3, 3))
+    assert.eq(carbon.command.element, "C")
+    assert.eq(carbon.command.atom.hydrogenCount, 2)
+    assert(_label-cut(carbon, (1, 0), 0) > 0)
+    assert.eq(middle("CCC", mode, (2, 2.02)).command.element, "C")
+    assert.eq(middle("CCC", mode, (2, 2.05)).command.element, "")
+    assert.eq(middle("OCO", mode, (2, 2.2)).command.element, "")
+    assert.eq(middle("OCO", mode, (-1, -1)).command.element, "")
+    assert.eq(middle("CC=O", mode, (2, 2)).command.element, "")
+  }
   let atom(i) = (type: "fragment", name: "a" + str(i), element: "Cl", links: ())
   // Isolated hydrides use formula order even though no bond determines the side.
   let check-order(label, left) = {
