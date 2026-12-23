@@ -3324,6 +3324,12 @@ fn build_labels(
                     || has_visible_atom_metadata(atom)
                 {
                     labels[i] = render_label(atom, total_h);
+                } else if adj[i].len() == explicit_h_count as usize + 2
+                    && adj[i].iter().all(|&(_, kind, _)| kind == BondKind::Single)
+                {
+                    // Keep the label implicit, but retain its H count in case
+                    // the final Typst coordinates put both bonds on one line.
+                    labels[i].atom = render_label(atom, total_h).atom;
                 }
             } else {
                 labels[i] = render_label(atom, total_h);
@@ -5249,6 +5255,19 @@ mod tests {
             assert!(contains_fragment(&commands, "CH"));
             assert!(contains_fragment(&commands, "C"));
             assert!(contains_fragment(&commands, "H"));
+        }
+    }
+
+    #[test]
+    fn implicit_carbon_retains_folded_hydrogens_for_coordinate_overrides() {
+        let coords = coordinate_payload(&[(0.0, 0.0), (1.0, 1.0), (2.0, 0.0), (1.0, 2.0)], 3);
+        for mode in [RenderMode::Skeletal, RenderMode::Abbreviate] {
+            let commands = smiles_to_commands_with_coords("C(O)(O)[H]", &coords, mode).unwrap();
+            let (element, atom) = first_fragment(&commands);
+            assert!(element.is_empty());
+            let atom = atom.unwrap();
+            assert_eq!(atom.symbol, "C");
+            assert_eq!(atom.hydrogen_count, 2);
         }
     }
 

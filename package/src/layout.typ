@@ -199,6 +199,15 @@
   conflicts
 }
 
+// Allow one degree of rounding in input coordinates. Opposite rays have a
+// negative dot product, and |cross / dot| is independent of bond lengths.
+#let _straight-single-bonds(center, bonds, neighbors) = {
+  if bonds.len() != 2 or not bonds.all(b => b.bondType == "single") { return false }
+  let ((ax, ay), (bx, by)) = neighbors.map(p => (p.at(0) - center.at(0), p.at(1) - center.at(1)))
+  let dot = ax * bx + ay * by
+  dot < 0 and calc.abs(ax * by - ay * bx) <= -dot * calc.tan(1deg)
+}
+
 #let coordinate-plan(cmds, base-sep, label, config: (:)) = {
   let plan = _walk-plan(cmds)
   let unit = measure(h(base-sep)).width
@@ -241,13 +250,20 @@
     }
   }
   for (index, atom) in plan.atoms.enumerate() {
-    let neighbors = plan.bonds.filter(b => b.from == atom.name or b.to == atom.name).map(b => {
+    let bonds = plan.bonds.filter(b => b.from == atom.name or b.to == atom.name)
+    let neighbors = bonds.map(b => {
       plan.atoms.find(a => a.name == if b.from == atom.name { b.to } else { b.from }).pos
     })
     let dx = neighbors.map(p => p.at(0) - atom.pos.at(0)).sum(default: 0)
     let cmd = atom.command
-    if cmd.element == "" and atom.name in config.at("attachment-points", default: (:)) {
-      cmd.insert("element", "C")
+    if cmd.element == "" {
+      if atom.name in config.at("attachment-points", default: (:)) {
+        // Virtual bonds change valence, so keep the original bare C here.
+        if "atom" in cmd { let _ = cmd.remove("atom") }
+        cmd.insert("element", "C")
+      } else if _straight-single-bonds(atom.pos, bonds, neighbors) {
+        cmd.insert("element", "C")
+      }
       atom.command = cmd
     }
     let left = if neighbors.len() == 0 and "atom" in cmd {
