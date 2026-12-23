@@ -3295,6 +3295,15 @@ fn build_labels(
                     adj[i].as_slice(),
                     [(_, BondKind::Double, _), (_, BondKind::Double, _)]
                 );
+                // Show HC≡N and HC≡CH, but leave triple bonds in longer chains alone.
+                let isolated_triple = heavy_atoms == 1
+                    && adj[i].iter().any(|&(other, kind, _)| {
+                        kind == BondKind::Triple
+                            && adj[other].iter().all(|&(neighbor, _, _)| {
+                                neighbor == i
+                                    || is_foldable_hydrogen(neighbor, mol, adj, stereo_map)
+                            })
+                    });
                 let show_terminal = if mode_str == "skeletal" {
                     heavy_atoms == 0
                 } else {
@@ -3302,6 +3311,7 @@ fn build_labels(
                 };
                 if show_terminal
                     || cumulated
+                    || isolated_triple
                     || atom.stereo_annotation.is_some()
                     || atom.charge != 0
                     || has_visible_atom_metadata(atom)
@@ -5208,6 +5218,24 @@ mod tests {
                 assert_eq!(fragment_data(&commands)[1].0, "", "{smiles} {mode:?}");
             }
         }
+    }
+
+    #[test]
+    fn condensed_modes_show_carbon_on_an_isolated_triple_bond() {
+        let coords = coordinate_payload(&[(0.0, 0.0), (1.0, 0.0)], 1);
+        for mode in [RenderMode::Skeletal, RenderMode::Abbreviate] {
+            for smiles in ["C#N", "N#C", "C#C"] {
+                let commands = smiles_to_commands_with_coords(smiles, &coords, mode).unwrap();
+                assert!(contains_fragment(&commands, "CH"), "{smiles} {mode:?}");
+            }
+        }
+        let coords = coordinate_payload(&[(0.0, 0.0), (1.0, 0.0), (2.0, 0.0)], 2);
+        let commands =
+            smiles_to_commands_with_coords("[H]C#N", &coords, RenderMode::Skeletal).unwrap();
+        assert!(contains_fragment(&commands, "CH"));
+        let commands =
+            smiles_to_commands_with_coords("C#CC", &coords, RenderMode::Skeletal).unwrap();
+        assert!(!contains_fragment(&commands, "CH"));
     }
 
     #[test]
