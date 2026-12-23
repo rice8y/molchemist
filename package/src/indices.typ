@@ -28,32 +28,14 @@
   }
 }
 
-#let _collect-visible-atom-names(cmds) = {
-  let names = ()
-  for cmd in cmds {
-    if cmd.type == "fragment" {
-      if cmd.element != "" and cmd.name != "" {
-        names.push(cmd.name)
-      }
-    } else if cmd.type == "branch" {
-      for name in _collect-visible-atom-names(cmd.body) {
-        names.push(name)
-      }
-    }
-  }
-  names
-}
-
-#let _render-index-labels(cmds, show-indices) = {
+#let _render-index-labels(cmds, show-indices, visible-atoms) = {
   if not _show-index-kind(show-indices, "atoms") and not _show-index-kind(show-indices, "bonds") {
     return
   }
 
-  let visible-atoms = _collect-visible-atom-names(cmds)
-
   for cmd in cmds {
     if cmd.type == "fragment" {
-      if _show-index-kind(show-indices, "atoms") and cmd.element != "" and cmd.name != "" {
+      if _show-index-kind(show-indices, "atoms") and cmd.name in visible-atoms {
         cetz.draw.content(
           (name: _structure-name, anchor: cmd.name + ".mid"),
           _index-label-body(cmd.name),
@@ -62,7 +44,7 @@
       }
       if _show-index-kind(show-indices, "bonds") and cmd.links.len() > 0 {
         for l in cmd.links {
-          if cmd.element != "" and l.target in visible-atoms and "name" in l and l.name != "" {
+          if cmd.name in visible-atoms and l.target in visible-atoms and "name" in l and l.name != "" {
             cetz.draw.content(
               (name: _structure-name, anchor: l.name + ".50%"),
               _index-label-body(l.name),
@@ -80,7 +62,7 @@
         )
       }
     } else if cmd.type == "branch" {
-      _render-index-labels(cmd.body, show-indices)
+      _render-index-labels(cmd.body, show-indices, visible-atoms)
     }
   }
 }

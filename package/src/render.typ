@@ -73,7 +73,10 @@
   cetz.canvas(baseline: (0pt, plan.baseline * base-sep), {
     draw-coordinate-plan(plan, base-sep, get-b-func, config: config, name: _structure-name)
     _render-ctfile-overlays(ast, base-sep * plan.scale, centers, labels, config: config)
-    _render-index-labels(ast, show-indices)
+    if show-indices != false and show-indices != none {
+      let visible = plan.atoms.filter(a => a.command.element != "" and a.name != "").map(a => a.name)
+      _render-index-labels(ast, show-indices, visible)
+    }
     _render-overlay-annotations(callouts.annotations)
   })
 }
