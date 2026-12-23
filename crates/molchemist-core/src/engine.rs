@@ -5268,6 +5268,45 @@ mod tests {
     }
 
     #[test]
+    fn skeletal_mode_labels_both_ends_of_isolated_carbon_bonds() {
+        let coords = coordinate_payload(&[(0.0, 0.0), (1.0, 0.0)], 1);
+        for (smiles, expected) in [("CC", "CH_3"), ("C=C", "CH_2"), ("C#C", "CH")] {
+            let commands =
+                smiles_to_commands_with_coords(smiles, &coords, RenderMode::Skeletal).unwrap();
+            let labels = fragment_data(&commands);
+            assert_eq!(labels.len(), 2);
+            for (label, _, _) in labels {
+                assert_eq!(label, expected, "{smiles}");
+            }
+        }
+        for smiles in ["CO", "C=O"] {
+            let commands =
+                smiles_to_commands_with_coords(smiles, &coords, RenderMode::Skeletal).unwrap();
+            assert_eq!(first_fragment(&commands).0, "", "{smiles}");
+        }
+    }
+
+    #[test]
+    fn skeletal_mode_checks_carbon_bonds_per_component() {
+        let coords = coordinate_payload(&[(0.0, 0.0), (1.0, 0.0), (2.0, 0.0), (3.0, 0.0)], 2);
+        let commands =
+            smiles_to_commands_with_coords("CC.C=C", &coords, RenderMode::Skeletal).unwrap();
+        let labels = fragment_data(&commands);
+        assert_eq!(
+            labels.iter().map(|f| f.0.as_str()).collect::<Vec<_>>(),
+            ["CH_3", "CH_3", "CH_2", "CH_2"]
+        );
+        let coords = coordinate_payload(&[(0.0, 0.0), (1.0, 1.0), (2.0, 0.0)], 2);
+        for smiles in ["CCC", "C=CC", "C=C=C"] {
+            let commands =
+                smiles_to_commands_with_coords(smiles, &coords, RenderMode::Skeletal).unwrap();
+            let labels = fragment_data(&commands);
+            assert_eq!(labels[0].0, "", "{smiles}");
+            assert_eq!(labels[2].0, "", "{smiles}");
+        }
+    }
+
+    #[test]
     fn condensed_modes_show_carbon_on_an_isolated_triple_bond() {
         let coords = coordinate_payload(&[(0.0, 0.0), (1.0, 0.0)], 1);
         for mode in [RenderMode::Skeletal, RenderMode::Abbreviate] {
