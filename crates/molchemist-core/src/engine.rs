@@ -3300,13 +3300,16 @@ fn build_labels(
                     adj[i].as_slice(),
                     [(_, BondKind::Double, _), (_, BondKind::Double, _)]
                 );
-                // Show HC≡N and HC≡CH, but leave triple bonds in longer chains alone.
-                let isolated_triple = heavy_atoms == 1
+                // A lone C–C, C=C or C≡C would appear as bare lines. Keep
+                // the carbon visible for isolated triple bonds such as HC≡N too.
+                let isolated_bond = heavy_atoms == 1
                     && adj[i].iter().any(|&(other, kind, _)| {
-                        kind == BondKind::Triple
-                            && adj[other].iter().all(|&(neighbor, _, _)| {
-                                neighbor == i || mol.atoms[neighbor].element == "H"
-                            })
+                        let show = kind == BondKind::Triple
+                            || (mol.atoms[other].element == "C"
+                                && matches!(kind, BondKind::Single | BondKind::Double));
+                        show && adj[other].iter().all(|&(neighbor, _, _)| {
+                            neighbor == i || mol.atoms[neighbor].element == "H"
+                        })
                     });
                 let show_terminal = if mode_str == "skeletal" {
                     heavy_atoms == 0
@@ -3315,7 +3318,7 @@ fn build_labels(
                 };
                 if show_terminal
                     || cumulated
-                    || isolated_triple
+                    || isolated_bond
                     || atom.stereo_annotation.is_some()
                     || atom.charge != 0
                     || has_visible_atom_metadata(atom)
@@ -5261,6 +5264,45 @@ mod tests {
                 let commands = smiles_to_commands_with_coords(smiles, &coords, mode).unwrap();
                 assert_eq!(fragment_data(&commands)[1].0, "", "{smiles} {mode:?}");
             }
+        }
+    }
+
+    #[test]
+    fn skeletal_mode_labels_both_ends_of_isolated_carbon_bonds() {
+        let coords = coordinate_payload(&[(0.0, 0.0), (1.0, 0.0)], 1);
+        for (smiles, expected) in [("CC", "CH_3"), ("C=C", "CH_2"), ("C#C", "CH")] {
+            let commands =
+                smiles_to_commands_with_coords(smiles, &coords, RenderMode::Skeletal).unwrap();
+            let labels = fragment_data(&commands);
+            assert_eq!(labels.len(), 2);
+            for (label, _, _) in labels {
+                assert_eq!(label, expected, "{smiles}");
+            }
+        }
+        for smiles in ["CO", "C=O"] {
+            let commands =
+                smiles_to_commands_with_coords(smiles, &coords, RenderMode::Skeletal).unwrap();
+            assert_eq!(first_fragment(&commands).0, "", "{smiles}");
+        }
+    }
+
+    #[test]
+    fn skeletal_mode_checks_carbon_bonds_per_component() {
+        let coords = coordinate_payload(&[(0.0, 0.0), (1.0, 0.0), (2.0, 0.0), (3.0, 0.0)], 2);
+        let commands =
+            smiles_to_commands_with_coords("CC.C=C", &coords, RenderMode::Skeletal).unwrap();
+        let labels = fragment_data(&commands);
+        assert_eq!(
+            labels.iter().map(|f| f.0.as_str()).collect::<Vec<_>>(),
+            ["CH_3", "CH_3", "CH_2", "CH_2"]
+        );
+        let coords = coordinate_payload(&[(0.0, 0.0), (1.0, 1.0), (2.0, 0.0)], 2);
+        for smiles in ["CCC", "C=CC", "C=C=C"] {
+            let commands =
+                smiles_to_commands_with_coords(smiles, &coords, RenderMode::Skeletal).unwrap();
+            let labels = fragment_data(&commands);
+            assert_eq!(labels[0].0, "", "{smiles}");
+            assert_eq!(labels[2].0, "", "{smiles}");
         }
     }
 
