@@ -10,6 +10,25 @@
 
 #context {
   let atom(i) = (type: "fragment", name: "a" + str(i), element: "Cl", links: ())
+  // Isolated hydrides use formula order even though no bond determines the side.
+  let check-order(label, left) = {
+    let fragment = (..atom(0), element: label.symbol, atom: label)
+    let plan = coordinate-plan((fragment,), 3em, cmd => {
+      _structured-atom-label(cmd.atom, left: cmd.label-left)
+    })
+    assert.eq(plan.atoms.first().body, _structured-atom-label(label, left: left).body)
+  }
+  for symbol in ("O", "S", "Se", "Te", "Po") {
+    check-order((symbol: symbol, hydrogenCount: 2), true)
+  }
+  for symbol in ("F", "Cl", "Br", "I", "At") {
+    check-order((symbol: symbol, hydrogenCount: 1), true)
+  }
+  check-order((symbol: "C", hydrogenCount: 4), false)
+  check-order((symbol: "N", hydrogenCount: 3), false)
+  check-order((symbol: "O", hydrogenCount: 1), false)
+  check-order((symbol: "O", hydrogenCount: 2, charge: 1), false)
+  check-order((symbol: "O", hydrogenCount: 2, radical: 2), false)
   let commands = (atom(0), (type: "bond", name: "b0", bondType: "single", angle: 0, lengthScale: 0.3), atom(1))
   let original = coordinate-plan(commands, 1em, _ => [Chlorine], config: (layout: "coordinates"))
   assert(original.collisions.len() > 0)

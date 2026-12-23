@@ -2,6 +2,7 @@
 
 #import "@preview/alchemist:0.2.0": *
 #import "highlights.typ": _highlight-band, _highlight-label-exclusions
+#import "labels.typ": _hydrogen-first
 
 #let _walk-plan(cmds, at: (0, 0), current: none, component: 0) = {
   let atoms = ()
@@ -249,7 +250,10 @@
       cmd.insert("element", "C")
       atom.command = cmd
     }
-    cmd.insert("label-left", dx > 0.1)
+    let left = if neighbors.len() == 0 and "atom" in cmd {
+      _hydrogen-first(cmd.atom)
+    } else { dx > 0.1 }
+    cmd.insert("label-left", left)
     let labelled = if cmd.element == "" { [] } else { label(cmd) }
     let body = if type(labelled) == dictionary { labelled.body } else { labelled }
     let offset = if type(labelled) == dictionary { labelled.offset.map(v => v / unit) } else { (0, 0) }
