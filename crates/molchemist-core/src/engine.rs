@@ -3289,7 +3289,12 @@ fn build_labels(
 
             let total_h = atom.hydrogens + explicit_h_count;
             if atom.element == "C" {
-                let heavy_atoms = adj[i].len().saturating_sub(explicit_h_count as usize);
+                // Explicit isotope and mapping labels keep H visible, but it is
+                // still not a heavy neighbor when deciding whether to show C.
+                let heavy_atoms = adj[i]
+                    .iter()
+                    .filter(|&&(neighbor, _, _)| mol.atoms[neighbor].element != "H")
+                    .count();
                 // Without the central C, two consecutive double bonds look like one.
                 let cumulated = matches!(
                     adj[i].as_slice(),
@@ -3300,8 +3305,7 @@ fn build_labels(
                     && adj[i].iter().any(|&(other, kind, _)| {
                         kind == BondKind::Triple
                             && adj[other].iter().all(|&(neighbor, _, _)| {
-                                neighbor == i
-                                    || is_foldable_hydrogen(neighbor, mol, adj, stereo_map)
+                                neighbor == i || mol.atoms[neighbor].element == "H"
                             })
                     });
                 let show_terminal = if mode_str == "skeletal" {
