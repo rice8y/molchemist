@@ -1,5 +1,17 @@
 // Atom labels combine isotope, hydrogen, charge, radical and mapping metadata.
 
+// Without a bond to orient the label, use conventional formula order for
+// neutral chalcogen and halogen hydrides (H₂O, HCl, etc.).
+#let _hydrogen-first(atom) = {
+  if atom.at("charge", default: 0) != 0 or atom.at("radical", default: none) not in (none, 0) {
+    return false
+  }
+  let count = atom.at("hydrogenCount", default: 0)
+  (count == 2 and atom.symbol in ("O", "S", "Se", "Te", "Po")) or (
+    count == 1 and atom.symbol in ("F", "Cl", "Br", "I", "At")
+  )
+}
+
 #let _atom-charge-label(charge) = {
   if charge == 0 { [] }
   else if charge == 1 { [+] }
