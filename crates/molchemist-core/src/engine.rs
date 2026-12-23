@@ -3289,7 +3289,12 @@ fn build_labels(
 
             let total_h = atom.hydrogens + explicit_h_count;
             if atom.element == "C" {
-                let heavy_atoms = adj[i].len().saturating_sub(explicit_h_count as usize);
+                // Explicit isotope and mapping labels keep H visible, but it is
+                // still not a heavy neighbor when deciding whether to show C.
+                let heavy_atoms = adj[i]
+                    .iter()
+                    .filter(|&&(neighbor, _, _)| mol.atoms[neighbor].element != "H")
+                    .count();
                 // Without the central C, two consecutive double bonds look like one.
                 let cumulated = matches!(
                     adj[i].as_slice(),
@@ -3300,8 +3305,7 @@ fn build_labels(
                     && adj[i].iter().any(|&(other, kind, _)| {
                         kind == BondKind::Triple
                             && adj[other].iter().all(|&(neighbor, _, _)| {
-                                neighbor == i
-                                    || is_foldable_hydrogen(neighbor, mol, adj, stereo_map)
+                                neighbor == i || mol.atoms[neighbor].element == "H"
                             })
                     });
                 let show_terminal = if mode_str == "skeletal" {
@@ -3410,7 +3414,10 @@ fn is_foldable_hydrogen(
     adj: &[Vec<(usize, BondKind, usize)>],
     stereo_map: &HashMap<(usize, usize), (u8, bool)>,
 ) -> bool {
-    mol.atoms[atom_idx].element == "H"
+    let atom = &mol.atoms[atom_idx];
+    atom.element == "H"
+        && !has_visible_atom_metadata(atom)
+        && atom.charge == 0
         && matches!(
             adj[atom_idx].as_slice(),
             [(neighbor, _, _)]
@@ -5203,6 +5210,43 @@ mod tests {
         assert_eq!(atom.hydrogen_count, 3);
         assert_eq!(atom.isotope, Some(13));
         assert_eq!(atom.atom_map, Some(7));
+    }
+
+    #[test]
+    fn condensed_modes_keep_labeled_hydrogens_and_fold_only_plain_hydrogens() {
+        let coords = coordinate_payload(&[(0.0, 0.0), (1.0, 0.0), (2.0, 0.0)], 2);
+        for mode in [RenderMode::Skeletal, RenderMode::Abbreviate] {
+            for (smiles, isotope, map) in [
+                ("[2H]O[H]", Some(2), None),
+                ("[H:7]O[H]", None, Some(7)),
+                ("[3H:8]O[H]", Some(3), Some(8)),
+            ] {
+                let commands = smiles_to_commands_with_coords(smiles, &coords, mode).unwrap();
+                let (label, atom) = first_fragment(&commands);
+                assert_eq!(label, "H", "{smiles} {mode:?}");
+                let atom = atom.unwrap();
+                assert_eq!((atom.isotope, atom.atom_map), (isotope, map));
+                assert_eq!(fragment_data(&commands).len(), 2);
+                assert!(contains_fragment(&commands, "OH"));
+            }
+            let water = smiles_to_commands_with_coords("[2H]O[2H]", &coords, mode).unwrap();
+            assert_eq!(fragment_data(&water).len(), 3);
+            assert!(contains_fragment(&water, "O"));
+        }
+    }
+
+    #[test]
+    fn labeled_hydrogens_do_not_hide_isolated_triple_bond_carbons() {
+        let coords = coordinate_payload(&[(0.0, 0.0), (1.0, 0.0), (2.0, 0.0)], 2);
+        for mode in [RenderMode::Skeletal, RenderMode::Abbreviate] {
+            let commands = smiles_to_commands_with_coords("[2H]C#N", &coords, mode).unwrap();
+            assert!(contains_fragment(&commands, "C"));
+            assert!(contains_fragment(&commands, "H"));
+            let commands = smiles_to_commands_with_coords("C#C[H:7]", &coords, mode).unwrap();
+            assert!(contains_fragment(&commands, "CH"));
+            assert!(contains_fragment(&commands, "C"));
+            assert!(contains_fragment(&commands, "H"));
+        }
     }
 
     #[test]
