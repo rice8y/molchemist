@@ -1,8 +1,7 @@
 #import "@preview/mantys:1.0.2": *
-#import "../lib.typ" as molchemist
+#import "local-package.typ": molchemist, manifest
 #let cetz = molchemist.cetz
 
-#let infos = toml("../typst.toml")
 #let docs-cid-241-sdf = read("assets/Structure2D_COMPOUND_CID_241.sdf")
 #let docs-cid-93406-sdf = read("assets/Structure2D_COMPOUND_CID_93406.sdf")
 #let docs-sid-93298-sdf = read("assets/DepositedStructure_SUBSTANCE_SID_93298_Version_3.sdf")
@@ -67,9 +66,9 @@
 )
 
 #show: mantys(
-  ..infos,
+  package: manifest.package,
 
-  title: [#infos.package.name],
+  title: [#manifest.package.name],
   subtitle: [Chemical structures and reactions in Typst],
   date: datetime.today(),
 

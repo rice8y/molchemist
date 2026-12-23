@@ -1,4 +1,5 @@
-#import "../../lib.typ": *
+#import "../local-package.typ": molchemist
+#import molchemist: *
 
 #let data = read("../assets/rgroup-alternatives.mol")
 #let groups = inspect-rgroup(data)

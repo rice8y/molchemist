@@ -1,4 +1,5 @@
-#import "../../lib.typ": *
+#import "../local-package.typ": molchemist
+#import molchemist: *
 
 #let data = read("../assets/Sgroups_Abbreviations.mol")
 #context {

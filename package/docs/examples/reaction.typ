@@ -1,4 +1,5 @@
-#import "../../lib.typ": *
+#import "../local-package.typ": molchemist
+#import molchemist: *
 
 #let reaction = "[CH3:1][CH2:2][CH2:3]Br>>[CH3:1][CH2:2][CH2:3]O"
 #grid(

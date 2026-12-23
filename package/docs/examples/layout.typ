@@ -1,4 +1,5 @@
-#import "../../lib.typ": *
+#import "../local-package.typ": molchemist
+#import molchemist: *
 
 #let molecule = "[13CH3:7]C(=O)O"
 #context {
