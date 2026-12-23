@@ -3290,24 +3290,23 @@ fn build_labels(
             let total_h = atom.hydrogens + explicit_h_count;
             if atom.element == "C" {
                 let heavy_atoms = adj[i].len().saturating_sub(explicit_h_count as usize);
-                if mode_str == "skeletal" {
-                    if heavy_atoms == 0
-                        || atom.stereo_annotation.is_some()
-                        || atom.charge != 0
-                        || has_visible_atom_metadata(atom)
-                    {
-                        labels[i] = render_label(atom, total_h);
-                    }
+                // Without the central C, two consecutive double bonds look like one.
+                let cumulated = matches!(
+                    adj[i].as_slice(),
+                    [(_, BondKind::Double, _), (_, BondKind::Double, _)]
+                );
+                let show_terminal = if mode_str == "skeletal" {
+                    heavy_atoms == 0
                 } else {
-                    labels[i] = if (heavy_atoms <= 1 && total_h > 0)
-                        || atom.stereo_annotation.is_some()
-                        || atom.charge != 0
-                        || has_visible_atom_metadata(atom)
-                    {
-                        render_label(atom, total_h)
-                    } else {
-                        RenderLabel::default()
-                    };
+                    heavy_atoms <= 1 && total_h > 0
+                };
+                if show_terminal
+                    || cumulated
+                    || atom.stereo_annotation.is_some()
+                    || atom.charge != 0
+                    || has_visible_atom_metadata(atom)
+                {
+                    labels[i] = render_label(atom, total_h);
                 }
             } else {
                 labels[i] = render_label(atom, total_h);
@@ -5194,6 +5193,21 @@ mod tests {
         assert_eq!(atom.hydrogen_count, 3);
         assert_eq!(atom.isotope, Some(13));
         assert_eq!(atom.atom_map, Some(7));
+    }
+
+    #[test]
+    fn condensed_modes_keep_the_carbon_between_cumulated_double_bonds() {
+        let coords = coordinate_payload(&[(0.0, 0.0), (1.0, 0.0), (2.0, 0.0)], 2);
+        for mode in [RenderMode::Skeletal, RenderMode::Abbreviate] {
+            for smiles in ["O=C=O", "S=C=S", "O=C=S", "N=C=O", "C=C=C"] {
+                let commands = smiles_to_commands_with_coords(smiles, &coords, mode).unwrap();
+                assert_eq!(fragment_data(&commands)[1].0, "C", "{smiles} {mode:?}");
+            }
+            for smiles in ["CC#N", "CC#C", "OCO"] {
+                let commands = smiles_to_commands_with_coords(smiles, &coords, mode).unwrap();
+                assert_eq!(fragment_data(&commands)[1].0, "", "{smiles} {mode:?}");
+            }
+        }
     }
 
     #[test]
