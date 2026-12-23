@@ -3300,13 +3300,16 @@ fn build_labels(
                     adj[i].as_slice(),
                     [(_, BondKind::Double, _), (_, BondKind::Double, _)]
                 );
-                // Show HC≡N and HC≡CH, but leave triple bonds in longer chains alone.
-                let isolated_triple = heavy_atoms == 1
+                // A lone C–C, C=C or C≡C would appear as bare lines. Keep
+                // the carbon visible for isolated triple bonds such as HC≡N too.
+                let isolated_bond = heavy_atoms == 1
                     && adj[i].iter().any(|&(other, kind, _)| {
-                        kind == BondKind::Triple
-                            && adj[other].iter().all(|&(neighbor, _, _)| {
-                                neighbor == i || mol.atoms[neighbor].element == "H"
-                            })
+                        let show = kind == BondKind::Triple
+                            || (mol.atoms[other].element == "C"
+                                && matches!(kind, BondKind::Single | BondKind::Double));
+                        show && adj[other].iter().all(|&(neighbor, _, _)| {
+                            neighbor == i || mol.atoms[neighbor].element == "H"
+                        })
                     });
                 let show_terminal = if mode_str == "skeletal" {
                     heavy_atoms == 0
@@ -3315,7 +3318,7 @@ fn build_labels(
                 };
                 if show_terminal
                     || cumulated
-                    || isolated_triple
+                    || isolated_bond
                     || atom.stereo_annotation.is_some()
                     || atom.charge != 0
                     || has_visible_atom_metadata(atom)
